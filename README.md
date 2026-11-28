@@ -23,7 +23,7 @@ npm install element-plus --save
 // src/main.ts
 import ElementPlus from 'element-plus'  // 1.引入element-plus组件库
 import 'element-plus/dist/index.css'    // 2.引入element-plus的样式
-
+  
 const app = createApp(App)
 
 app.use(router)
