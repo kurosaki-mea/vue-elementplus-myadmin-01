@@ -8,6 +8,10 @@ import type { User } from '@/types/types-users'  // 导入用户类型定义
 /// 用 Omit<User, 'id'> 表示：除了 id 之外，包含 User 的所有字段
 type type_UserForm = Omit<User, 'id'>
 
+
+//----------
+// 数据区  表格数据
+//----------
 // 1. 转成响应式数组，后续增删改都操作 my_tableUsers.value
 // 复制一份用户数据，放到my_tableUsers.value中，这个有响应式数据，后续增删改都操作这个数组
 const my_tableUsers = ref<User[]>([...users])
@@ -24,12 +28,13 @@ function handleSearch() {
 // 被选中的用户id数组
 // 多选列 选中的行
 let idArr: number[] = [] // 选中的行的id数组, 类型是number数组
-const selectedUsers = (val: any[]) => {
-  console.log("选中的行为selectedUsers:", val)
+const selectedUsers = (val: User[]) => {
+  console.log("选中的行为selectedUsers,里面的数据：", val)
   idArr = [] // 清空重置 选中的行的id数组
   // 遍历选中的行，将选中的行的id添加到idArr数组
-  val.forEach((item: number) => {
-    idArr.push(item)
+  val.forEach((item: User) => {
+    // forEach遍历选中的行，每一个行都是item，然后将item.id添加到idArr数组
+    idArr.push(item.id)  // 例如：[1,2,3]，push追加到idArr数组中
   })
   console.log("选中的行的id数组idArr:", idArr)
 }
@@ -53,7 +58,7 @@ function handleAddUser() {
   // 新增用户 弹窗对话框 显示并填写表单
   addUser_dialog_isOpen.value = true
   console.log('打开添加用户弹窗对话框，后，弹窗对话框状态值：', addUser_dialog_isOpen.value)
-  ElMessage.success('已打开添加用户弹窗对话框')
+  ElMessage.info('已打开添加用户弹窗对话框')
 }
 // 新增用户弹窗对话框关闭时，将addUser_dialog_isOpen.value设置为false
 function dialogClose() {
@@ -69,7 +74,7 @@ function resetForm() {
     role: '普通用户',  // 默认角色是普通用户
     status: true,  // 默认状态是启用
   }
-  ElMessage.success('已重置表单')
+  ElMessage.info('已重置表单')
 }
 // 新增用户 提交表单数据
 function handleAddUserSubmit() {
@@ -80,7 +85,7 @@ function handleAddUserSubmit() {
   // 初始值max=0，将数组中的每个元素item的id与max进行比较，取较大的那个值作为max
   // 最后返回max，就是数组中最大的id
   // 如果数组为空，返回0
-  const maxId = my_tableUsers.value.reduce((max,item) => Math.max(max,item.id),0)
+  const maxId = my_tableUsers.value.reduce((max, item) => Math.max(max, item.id), 0)
   const newUser: User = {
     id: maxId + 1,
     // name: formUser.value.name,
@@ -102,10 +107,71 @@ function handleAddUserSubmit() {
   idArr = []
 }
 
+//----------
+// 删除用户
+//----------
+// 删除用户 单独一行删除
+function handleDelete(D_user: User) {
+  console.log('删除用户:', D_user)
+  ElMessageBox.confirm('确认删除用户吗？该用户名是：' + D_user.name, '提示', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(() => {
+    // 确认删除用户
+    // 从my_tableUsers.value数组中删除选中用户
+    my_tableUsers.value = my_tableUsers.value.filter((item: User) => item.id !== D_user.id)
+    // filter方法，遍历数组，将数组中所有符合条件的元素返回，符合条件的元素是id不等于user.id的元素
+    // 这里用item.id !== D_user.id，是因为item是数组中的每个元素，D_user是一个要被删除的用户
+    // 所以，就可以将数组中所有id不等于D_user.id的元素返回，组成一个没有D_user的数组，就是删除选中用户
+    ElNotification({
+      title: '删除成功',
+      message: '已删除用户：' + D_user.name,
+      type: 'success',  // 成功提示
+    })
+  }).catch(() => {
+    ElMessage.info('已取消删除')
+  })
+}
+// 删除用户 选中多行删除 根据id删除 直接删除选中用户id数组selectedUsers
+function handleDeleteSelected(selectedUsers: User[]) {
+  console.log('【要删除的】被选中的 用户数组:', selectedUsers)
+  console.log('【要删除的】被选中的 用户id数组：', idArr)
+  // 检查是否选择了用户
+  if (idArr.length === 0) {
+    ElMessage.warning('请选择要删除的用户')
+    return
+  }
+  // 确认删除用户
+  ElMessageBox.confirm('确认删除选中的用户吗？', '提示', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(() => {
+    // 确认删除用户
+    // 从my_tableUsers.value数组中删除选中用户
+    // filter方法遍历数组，把符合某种条件的元素返回，然后条件是由includes方法来判断的
+    my_tableUsers.value = my_tableUsers.value.filter(
+      // 参数 item 表示数组中的每个元素，用户数组中每一个用户对象
+      // 条件是idArr数组中不包含item.id，说明item.id不是选中的用户id，所以返回true
+      /////
+      // 大白话就是，idArr数组中如果(包含includes)包含了当前用户id，就为真true，但是，
+      // 但是我要!取反，有这个id的，为真true的，我不要，我只要没有被选中的，所以返回false不要它
+      // 然后，没有这个id的，为假false的，我要，给它!取反变成真true，为true了就返回它
+      // 最后，返回的都是没有被选中id的用户对象
+      (item: User) => !idArr.includes(item.id)
+    )
+    // 清空选中的行的id数组
+    idArr = []
+    ElMessage.success('多选用户删除成功')
+  }).catch(() => {
+    ElMessage.info('已取消删除')
+  })
 
 
 
 
+}
 
 // 编辑用户 编辑该行数据
 function handleEdit(user: any) {
@@ -113,25 +179,6 @@ function handleEdit(user: any) {
   ElMessage.success('编辑用户成功')
 }
 
-// 删除用户 单独一行删除
-function handleDelete(user: any) {
-  console.log('删除用户:', user)
-  ElMessageBox.confirm('确认删除用户吗？', '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(() => {
-    ElMessage.success('用户删除成功')
-  }).catch(() => {
-    ElMessage.info('已取消删除')
-  })
-}
-// 删除用户 选中多行删除 根据id删除 直接删除选中用户id数组selectedUsers
-function handleDeleteSelected(selectedUsers: number[]) {
-  console.log('删除选中用户id数组合集:', selectedUsers)
-  // 从users数组中删除选中用户
-
-}
 
 
 </script>
@@ -148,7 +195,7 @@ function handleDeleteSelected(selectedUsers: number[]) {
     @selection-change="selectedUsers" 选中行变化时触发,将选中的行的id添加到idArr数组
     -->
     <el-table :data="my_tableUsers" border @selection-change="selectedUsers" style="width: 800px">
-      <!-- 多选列 -->
+      <!-- 多选列 复选框列 -->
       <el-table-column type="selection" width="55" />
       <!-- 用户列表列 -->
       <el-table-column prop="id" label="ID" width="80" />
@@ -178,7 +225,14 @@ function handleDeleteSelected(selectedUsers: number[]) {
             <el-input v-model="formUser.name" placeholder="请输入姓名"></el-input>
           </el-form-item>
           <el-form-item label="年龄" prop="age">
-            <el-input v-model="formUser.age" placeholder="请输入年龄" type="v-model.number" min="0" max="120"></el-input> //type="v-model.number"
+            <el-input-number v-model.number="formUser.age" placeholder="请输入年龄" type="number" :min="16"
+              :max="120"></el-input-number>
+            <!-- <el-input v-model.number="formUser.age" placeholder="请输入年龄" type="number"></el-input> -->
+            <!-- //v-model.number和number的区别是, v-model.number可以自动将输入的字符串转换为数字类型, number是数字类型
+              // 但是el-input-number组件可以设置最小值和最大值,而number组件不能设置最小值和最大值
+            -->
+
+
           </el-form-item>
           <el-form-item label="邮箱" prop="email">
             <el-input v-model="formUser.email" placeholder="请输入邮箱"></el-input>
