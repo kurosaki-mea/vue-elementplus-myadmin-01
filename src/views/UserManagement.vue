@@ -5,8 +5,9 @@ import { ref } from 'vue'
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import { users } from '@/data/data-users'  // 导入用户数据
 import type { User } from '@/types/types-users'  // 导入用户类型定义
-/// 用 Omit<User, 'id'> 表示：除了 id 之外，包含 User 的所有字段
+/// 【id限制相关】用 Omit<User, 'id'> 表示：除了 id 之外，包含 User 的所有字段
 type type_UserForm = Omit<User, 'id'>
+////// type type_UserForm = User // 起一个别名，叫type_UserForm，表示用户表单数据的类型
 
 
 //----------
@@ -15,14 +16,6 @@ type type_UserForm = Omit<User, 'id'>
 // 1. 转成响应式数组，后续增删改都操作 my_tableUsers.value
 // 复制一份用户数据，放到my_tableUsers.value中，这个有响应式数据，后续增删改都操作这个数组
 const my_tableUsers = ref<User[]>([...users])
-
-
-// 搜索用户姓名
-const searchName = ref('')  // 搜索用户姓名的绑定值
-function handleSearch() {
-  console.log('搜索用户:', searchName.value)
-  ElMessage.success('搜索用户成功：' + searchName.value)
-}
 
 
 // 被选中的用户id数组
@@ -40,10 +33,11 @@ const selectedUsers = (val: User[]) => {
 }
 
 //----------
-// 添加用户
+// 1、添加用户
 //----------
 // 新增用户表单数据 存放到formUser.value 首先初始化为空字符串
 const formUser = ref<type_UserForm>({
+  ////// id: 0,  // 【id限制相关】不隐藏id了，因为id是自增的，所以不需要手动填写
   name: '',
   age: 0,
   email: '',
@@ -68,13 +62,19 @@ function dialogClose() {
 // 重置表单
 function resetForm() {
   formUser.value = {
+    ////// id: 0, // 【id限制相关】不隐藏id了，因为id是自增的，所以不需要手动填写
     name: '', // 只需要把formUser.value赋值为空对象，即可重置表单数据
     age: 0,
     email: '',
     role: '普通用户',  // 默认角色是普通用户
     status: true,  // 默认状态是启用
   }
-  ElMessage.info('已重置表单')
+  // ElMessage.info('已重置表单')
+  ElNotification({
+    title: '已重置表单',
+    type: 'info',
+    duration: 1000,
+  })
 }
 // 新增用户 提交表单数据
 function handleAddUserSubmit() {
@@ -87,14 +87,19 @@ function handleAddUserSubmit() {
   // 如果数组为空，返回0
   const maxId = my_tableUsers.value.reduce((max, item) => Math.max(max, item.id), 0)
   const newUser: User = {
+    // 【id限制相关】自增id
     id: maxId + 1,
+    /*  
     // name: formUser.value.name,
     // age: formUser.value.age,
     // email: formUser.value.email,
     // role: formUser.value.role,
-    // status: formUser.value.status,
+    // status: formUser.value.status,   */
     ...formUser.value,  // 直接展开formUser.value对象，将所有属性添加到newUser对象中，和上面的注释属性相同
   }
+  // 【id限制相关】自增id
+  ////// newUser.id = maxId + 1
+
   // 新增用户表单数据 存放到users数组中 将newUser对象添加到users数组中
   my_tableUsers.value.push(newUser)
   console.log('新增用户表单数据 存放到users数组中 将newUser对象添加到users数组中：', my_tableUsers.value)
@@ -108,7 +113,7 @@ function handleAddUserSubmit() {
 }
 
 //----------
-// 删除用户
+// 2、删除用户
 //----------
 // 删除用户 单独一行删除
 function handleDelete(D_user: User) {
@@ -128,6 +133,7 @@ function handleDelete(D_user: User) {
       title: '删除成功',
       message: '已删除用户：' + D_user.name,
       type: 'success',  // 成功提示
+      duration: 1000,  // 1秒后自动关闭
     })
   }).catch(() => {
     ElMessage.info('已取消删除')
@@ -167,19 +173,98 @@ function handleDeleteSelected(selectedUsers: User[]) {
   }).catch(() => {
     ElMessage.info('已取消删除')
   })
-
-
-
-
 }
 
+//----------
+// 3、编辑用户
+//----------
 // 编辑用户 编辑该行数据
-function handleEdit(user: any) {
-  console.log('编辑用户:', user)
-  ElMessage.success('编辑用户成功')
+// 编辑用户 弹窗显示开关
+const editUser_dialog_isOpen = ref(false) // 编辑用户弹窗是否显示
+// 记录当前正在编辑哪一条用户数据，存id，方便找位置
+const edit_user_id = ref<number | null>(null)
+// 编辑用户表单数据，带上id方便对照
+const edit_form = ref<User>({
+  id: 0,
+  name: '',
+  age: 0,
+  email: '',
+  role: '普通用户',
+  status: true,
+})
+function handleEdit(user: User) {
+  console.log('当前要准备编辑的用户:', user)
+  // 对话框 弹窗显示  
+  editUser_dialog_isOpen.value = true
+  // 弹窗开了，然后把当前要编辑的用户数据，赋值给edit_form，这样就会显示在弹窗中了
+  edit_form.value = { ...user }  // 把当前数据，给edit_form.value，然后edit_form就把数据展示出来了
+  // 把当前要编辑的用户id，赋值给edit_user_id，方便找位置
+  edit_user_id.value = user.id
+}
+// 编辑用户 提交表单数据
+function handleEditUserSubmit() {
+  console.log('要提交的表单数据:', edit_form.value)
+
+  if(edit_form.value.name === ''||edit_form.value.age === 0||edit_form.value.email === ''){
+    ElMessage.warning('请输入用户名、年龄、邮箱')
+    return
+  }
+
+  // 1. 拿到编辑后的完整用户对象（确保 id 保持不变）
+  const newUser = {
+    ...edit_form.value,
+    id: edit_user_id.value ?? edit_form.value.id,
+    // 如果edit_user_id.value为空，就用edit_form.value.id，否则用edit_user_id.value
+  }
+  // 2. 在 my_tableUsers.value 中查找 id 等于 edit_user_id.value 的元素下标
+  const index = my_tableUsers.value.findIndex(
+    // findIndex方法，遍历数组，返回符合【条件】的元素的下标
+    // item为每个数组元素，用户数组中每一个用户对象
+    // 然后，【条件】是依次判断每个用户对象的id是否等于edit_user_id.value,
+    // 直到找到目标id，然后返回目标id的下标，例如id是001，下标是0，所以返回0
+    (item: User) => item.id === edit_user_id.value
+  )
+  // 2.1 如果没有找到（index等于-1），提示用户不存在
+  if (index === -1) {
+    ElMessage.warning('用户不存在')
+    return
+  }
+  // 3. 找到了（index 不等于 -1），直接整条替换
+  if (index !== -1) {
+    // 找到id了，就用newUser对象，替换my_tableUsers.value数组中的用户对象
+    my_tableUsers.value[index] = newUser
+    ElMessage.success('编辑用户成功')
+  } else {
+    ElMessage.warning('用户不存在')
+  }
+
+
+  console.log('编辑后的用户对象:', newUser)
+  // 关闭弹窗对话框
+  editUser_dialog_isOpen.value = false
+}
+// 重置编辑用户表单数据
+function resetEditForm() {
+  edit_form.value = {
+    id: 0,
+    name: '',
+    age: 0,
+    email: '',
+    role: '普通用户',
+    status: true,
+  }
+  // ElNotification.info('编辑用户表单已重置')
 }
 
-
+//----------
+// 4、搜索用户
+//----------
+// 搜索用户姓名
+const searchName = ref('')  // 搜索用户姓名的绑定值
+function handleSearch() {
+  console.log('搜索用户:', searchName.value)
+  ElMessage.success('搜索用户成功：' + searchName.value)
+}
 
 </script>
 <template>
@@ -207,6 +292,8 @@ function handleEdit(user: any) {
         <template #default="scope">
           <el-button type="primary" size="default" @click="handleEdit(scope.row)">编辑</el-button>
           <el-button type="danger" size="default" @click="handleDelete(scope.row)">删除</el-button>
+          <!-- scope 表示当前这一行的所有数据，包含当前行的所有属性，row、index、column、columns、rowIndex、columnIndex -->
+          <!-- scope.row （row属性）表示当前这一整行的数据对象本身 -->
         </template>
       </el-table-column>
     </el-table>
@@ -231,8 +318,6 @@ function handleEdit(user: any) {
             <!-- //v-model.number和number的区别是, v-model.number可以自动将输入的字符串转换为数字类型, number是数字类型
               // 但是el-input-number组件可以设置最小值和最大值,而number组件不能设置最小值和最大值
             -->
-
-
           </el-form-item>
           <el-form-item label="邮箱" prop="email">
             <el-input v-model="formUser.email" placeholder="请输入邮箱"></el-input>
@@ -243,8 +328,33 @@ function handleEdit(user: any) {
             <el-button type="info" @click="resetForm">重置</el-button>
           </el-form-item>
         </el-form>
-
       </el-dialog>
+      <!-- 编辑用户弹窗对话框 -->
+      <div class="edit-user-dialog">
+        <!-- 显示或隐藏编辑窗，关闭则设置为false并重置edit_form表单数据 -->
+        <el-dialog v-model="editUser_dialog_isOpen" title="编辑用户" width="30%"
+          @close="editUser_dialog_isOpen = false; resetEditForm()">
+          <!-- 编辑用户表单，绑定edit_form对象 -->
+          <el-form :model="edit_form" label-width="50px" style="max-width: 460px">
+            <!-- 表单项：姓名 -->
+            <el-form-item label="姓名" prop="name">
+              <el-input v-model="edit_form.name" placeholder="请输入姓名"></el-input>
+            </el-form-item>
+            <el-form-item label="年龄" prop="age">
+              <el-input-number v-model.number="edit_form.age" placeholder="请输入年龄" type="number" :min="16"
+                :max="120"></el-input-number>
+            </el-form-item>
+            <el-form-item label="邮箱" prop="email">
+              <el-input v-model="edit_form.email" placeholder="请输入邮箱"></el-input>
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" @click="handleEditUserSubmit">提交编辑</el-button>
+              <el-button type="info" @click="resetEditForm">重置</el-button>
+            </el-form-item>
+          </el-form>
+        </el-dialog>
+      </div>
+
     </div>
   </div>
 </template>
