@@ -82,7 +82,12 @@ function resetForm() {
 }
 // 新增用户 提交表单数据
 function handleAddUserSubmit() {
-  console.log('提交表单数据:', formUser.value)
+  console.log('准备要提交的表单数据:', formUser.value)
+  // 校验表单数据 如果输入为空，提示用户输入用户名、年龄、邮箱
+  if (formUser.value.name === '' || formUser.value.age === 0 || formUser.value.email === '') {
+    ElMessage.warning('请输入用户名、年龄、邮箱')
+    return
+  }
   // 
   // 生成新的用户id，用当前最大id+1，比length+1不容易出错，因为length可能会有重复的id
   // 用reduce方法，遍历my_tableUsers.value数组，找到最大的id
