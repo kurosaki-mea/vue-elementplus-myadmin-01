@@ -45,5 +45,13 @@ export const users: User[] = [
     email: 'nancy@example.com',
     role: '普通用户',
     status: true
+  },
+  {
+    id: 6,
+    name: 'Tom222',
+    age: 25,
+    email: 'tom222@example.com',
+    role: '普通用户',
+    status: true
   }
 ]

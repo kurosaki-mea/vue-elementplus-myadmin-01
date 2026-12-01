@@ -1,7 +1,10 @@
 <!-- 用户管理 -->
 <!-- views：编写页面 -->
 <script setup lang="ts">
-import { ref } from 'vue'
+// 导入vue的ref和computed函数
+// ref：响应式数据，用于存储数据
+// computed：计算属性，根据其他响应式数据，计算出新的响应式数据
+import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import { users } from '@/data/data-users'  // 导入用户数据
 import type { User } from '@/types/types-users'  // 导入用户类型定义
@@ -21,8 +24,9 @@ const my_tableUsers = ref<User[]>([...users])
 // 被选中的用户id数组
 // 多选列 选中的行
 let idArr: number[] = [] // 选中的行的id数组, 类型是number数组
+// el-table组件的@selection-change ‘当有行被选中时’ 事件回调函数
 const selectedUsers = (val: User[]) => {
-  console.log("选中的行为selectedUsers,里面的数据：", val)
+  console.log("选中的行为selectedUsers,里面的数据都是被选中的行数据：", val)
   idArr = [] // 清空重置 选中的行的id数组
   // 遍历选中的行，将选中的行的id添加到idArr数组
   val.forEach((item: User) => {
@@ -59,19 +63,19 @@ function dialogClose() {
   addUser_dialog_isOpen.value = false  // 将弹窗对话框关闭状态设置为false
   console.log('关闭添加用户弹窗对话框，后，弹窗对话框状态值：', addUser_dialog_isOpen.value)
 }
-// 重置表单
+// 清空新增用户表单
 function resetForm() {
   formUser.value = {
     ////// id: 0, // 【id限制相关】不隐藏id了，因为id是自增的，所以不需要手动填写
-    name: '', // 只需要把formUser.value赋值为空对象，即可重置表单数据
+    name: '', // 只需要把formUser.value赋值为空对象，即可清空表单数据
     age: 0,
     email: '',
     role: '普通用户',  // 默认角色是普通用户
     status: true,  // 默认状态是启用
   }
-  // ElMessage.info('已重置表单')
+  // ElMessage.info('已清空新增用户表单')
   ElNotification({
-    title: '已重置表单',
+    title: '已清空新增用户表单',
     type: 'info',
     duration: 1000,
   })
@@ -139,9 +143,9 @@ function handleDelete(D_user: User) {
     ElMessage.info('已取消删除')
   })
 }
-// 删除用户 选中多行删除 根据id删除 直接删除选中用户id数组selectedUsers
-function handleDeleteSelected(selectedUsers: User[]) {
-  console.log('【要删除的】被选中的 用户数组:', selectedUsers)
+// 删除用户 选中多行删除 根据id删除 直接删除选中用户id数组D_user  
+function handleDeleteSelected() {
+  console.log('【要删除的】被选中的 用户数组:')
   console.log('【要删除的】被选中的 用户id数组：', idArr)
   // 检查是否选择了用户
   if (idArr.length === 0) {
@@ -192,6 +196,8 @@ const edit_form = ref<User>({
   role: '普通用户',
   status: true,
 })
+// 刚点“编辑”时的原始用户数据快照（只针对当前正在编辑的这一条）用于恢复默认表单数据
+const originalEditUser = ref<User | null>(null)
 function handleEdit(user: User) {
   console.log('当前要准备编辑的用户:', user)
   // 对话框 弹窗显示  
@@ -200,12 +206,15 @@ function handleEdit(user: User) {
   edit_form.value = { ...user }  // 把当前数据，给edit_form.value，然后edit_form就把数据展示出来了
   // 把当前要编辑的用户id，赋值给edit_user_id，方便找位置
   edit_user_id.value = user.id
+  // 把当前要编辑的用户数据，赋值给originalEditUser，方便恢复默认表单数据
+  originalEditUser.value = { ...user }
 }
 // 编辑用户 提交表单数据
 function handleEditUserSubmit() {
   console.log('要提交的表单数据:', edit_form.value)
 
-  if(edit_form.value.name === ''||edit_form.value.age === 0||edit_form.value.email === ''){
+  // 校验表单数据 如果输入为空，提示用户输入用户名、年龄、邮箱
+  if (edit_form.value.name === '' || edit_form.value.age === 0 || edit_form.value.email === '') {
     ElMessage.warning('请输入用户名、年龄、邮箱')
     return
   }
@@ -234,36 +243,75 @@ function handleEditUserSubmit() {
     // 找到id了，就用newUser对象，替换my_tableUsers.value数组中的用户对象
     my_tableUsers.value[index] = newUser
     ElMessage.success('编辑用户成功')
-  } else {
-    ElMessage.warning('用户不存在')
   }
-
 
   console.log('编辑后的用户对象:', newUser)
   // 关闭弹窗对话框
   editUser_dialog_isOpen.value = false
 }
-// 重置编辑用户表单数据
+// 清空编辑用户表单数据
 function resetEditForm() {
   edit_form.value = {
-    id: 0,
+    id: edit_user_id.value ?? 0,
     name: '',
     age: 0,
     email: '',
     role: '普通用户',
     status: true,
   }
-  // ElNotification.info('编辑用户表单已重置')
+  // ElNotification.info('编辑用户表单已清空')
+}
+// 恢复默认编辑用户表单数据
+function resetDefaultForm() {
+  if (originalEditUser.value){
+    edit_form.value = { ...originalEditUser.value }
+  }
+  ElNotification.info('编辑用户表单已恢复默认值')
 }
 
 //----------
 // 4、搜索用户
 //----------
 // 搜索用户姓名
-const searchName = ref('')  // 搜索用户姓名的绑定值
+const searchName = ref('')  // 输入框绑定的值
+const activeSearchName = ref('')  // 点击“搜索”后生效的姓名关键词
+// 过滤后的表格数据（只按姓名 name 模糊匹配）
+//===================
+// filteredUsers 是computed计算属性，它订阅了my_tableUsers.value数组的变化
+//===================
+const filteredUsers = computed(() => {
+  const keyWord = activeSearchName.value.trim().toLowerCase()
+  // trim()方法，去掉字符串首尾的空格
+  // toLowerCase()方法，将字符串转换为小写
+  // 如果关键词为空，就返回所有用户，因为还没输入关键词搜索，保持所有用户
+  if (!keyWord) {
+    return my_tableUsers.value   // 默认不搜索时，就返回所有用户，相当于单用my_tableUsers.value数组
+  }
+  return my_tableUsers.value.filter(item => {
+    // filter方法，遍历数组，返回符合【条件】的元素
+    // 过滤条件：姓名中包含关键词
+    // item.name，每个用户对象的姓名，例如Tom、Ana...
+    // item.name.toLowerCase()，将用户姓名转换为小写，例如Tom 变成 tom
+    // item.name.toLowerCase().includes(keyWord)，判断用户姓名是否包含关键词
+    // 如果包含关键词，就返回true，否则返回false
+    return item.name.toLowerCase().includes(keyWord)
+  })
+})
+
 function handleSearch() {
-  console.log('搜索用户:', searchName.value)
-  ElMessage.success('搜索用户成功：' + searchName.value)
+  // 点击“搜索”后，把输入框中的值，赋值给activeSearchName.value，这样就会在表格中显示出来
+  activeSearchName.value = searchName.value
+  console.log('搜索用户关键字：', activeSearchName.value)
+  ElMessage.success('搜索用户关键字：' + activeSearchName.value)
+}
+// 清空搜索
+function handleResetSearch() {
+  searchName.value = ''
+  activeSearchName.value = ''
+  ElMessage.success('清空搜索')
+  // 【细节】当点击清空搜索后，上面的activeSearchName被清空，
+  // 就触发了filteredUsers的重新计算，所以表格就会显示所有用户了
+  // 响应式链条：改状态（activeSearchName.value）→ 触发计算属性（filteredUsers）→ 表格自动更新，不用靠手动调刷新函数
 }
 
 </script>
@@ -272,14 +320,22 @@ function handleSearch() {
     <h1>用户管理</h1>
     <!-- 搜索按钮 -->
     <div class="search-button">
-      <el-input placeholder="请输入用户姓名" v-model="searchName" clearable style="width:200px"></el-input>
+      <el-input placeholder="请输入用户姓名" 
+        v-model="searchName" 
+        clearable 
+        @keyup.enter="handleSearch" 
+        @clear="handleSearch"
+        style="width:200px"
+      ></el-input>
       <el-button type="primary" @click="handleSearch">搜索</el-button>
+      <el-button type="primary" @click="handleResetSearch">清空搜索</el-button>
     </div>
     <!-- 用户列表表格 -->
-    <!-- 表格:data数据来源：users数组 
+    <!-- 表格:data数据来源：user数组 
     @selection-change="selectedUsers" 选中行变化时触发,将选中的行的id添加到idArr数组
     -->
-    <el-table :data="my_tableUsers" border @selection-change="selectedUsers" style="width: 800px">
+    <!-- <el-table :data="my_tableUsers" border @selection-change="selectedUsers" style="width: 800px"> -->
+    <el-table :data="filteredUsers" border @selection-change="selectedUsers" style="width: 800px">
       <!-- 多选列 复选框列 -->
       <el-table-column type="selection" width="55" />
       <!-- 用户列表列 -->
@@ -300,7 +356,7 @@ function handleSearch() {
     <!-- 操作按钮组：添加用户、删除选中用户 -->
     <div class="button-group">
       <el-button type="primary" @click="handleAddUser">添加用户</el-button>
-      <el-button type="primary" @click="handleDeleteSelected">删除选中用户</el-button>
+      <el-button type="danger" @click="handleDeleteSelected">删除选中用户</el-button>
     </div>
 
     <!-- 新增用户弹窗对话框 -->
@@ -312,11 +368,10 @@ function handleSearch() {
             <el-input v-model="formUser.name" placeholder="请输入姓名"></el-input>
           </el-form-item>
           <el-form-item label="年龄" prop="age">
-            <el-input-number v-model.number="formUser.age" placeholder="请输入年龄" type="number" :min="16"
-              :max="120"></el-input-number>
+            <el-input-number v-model.number="formUser.age" placeholder="请输入年龄" :min="16" :max="120"></el-input-number>
             <!-- <el-input v-model.number="formUser.age" placeholder="请输入年龄" type="number"></el-input> -->
             <!-- //v-model.number和number的区别是, v-model.number可以自动将输入的字符串转换为数字类型, number是数字类型
-              // 但是el-input-number组件可以设置最小值和最大值,而number组件不能设置最小值和最大值
+              // 但是el-input-number组件可以设置最小值和最大值,而number不能设置最小值和最大值
             -->
           </el-form-item>
           <el-form-item label="邮箱" prop="email">
@@ -325,13 +380,13 @@ function handleSearch() {
 
           <el-form-item>
             <el-button type="primary" @click="handleAddUserSubmit">提交</el-button>
-            <el-button type="info" @click="resetForm">重置</el-button>
+            <el-button type="info" @click="resetForm">清空新增</el-button>
           </el-form-item>
         </el-form>
       </el-dialog>
       <!-- 编辑用户弹窗对话框 -->
       <div class="edit-user-dialog">
-        <!-- 显示或隐藏编辑窗，关闭则设置为false并重置edit_form表单数据 -->
+        <!-- 显示或隐藏编辑窗，关闭则设置为false并清空编辑edit_form表单数据 -->
         <el-dialog v-model="editUser_dialog_isOpen" title="编辑用户" width="30%"
           @close="editUser_dialog_isOpen = false; resetEditForm()">
           <!-- 编辑用户表单，绑定edit_form对象 -->
@@ -341,7 +396,7 @@ function handleSearch() {
               <el-input v-model="edit_form.name" placeholder="请输入姓名"></el-input>
             </el-form-item>
             <el-form-item label="年龄" prop="age">
-              <el-input-number v-model.number="edit_form.age" placeholder="请输入年龄" type="number" :min="16"
+              <el-input-number v-model.number="edit_form.age" placeholder="请输入年龄" :min="16"
                 :max="120"></el-input-number>
             </el-form-item>
             <el-form-item label="邮箱" prop="email">
@@ -349,7 +404,8 @@ function handleSearch() {
             </el-form-item>
             <el-form-item>
               <el-button type="primary" @click="handleEditUserSubmit">提交编辑</el-button>
-              <el-button type="info" @click="resetEditForm">重置</el-button>
+              <el-button type="info" @click="resetEditForm">清空编辑</el-button>
+              <el-button type="info" @click="resetDefaultForm">恢复默认</el-button>
             </el-form-item>
           </el-form>
         </el-dialog>
