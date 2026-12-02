@@ -10,7 +10,7 @@ export const users: User[] = [
     id: 1,
     name: 'Tom',
     age: 24,
-    email: 'tom@example.com',
+    email: 'tom@qq.com',
     role: '管理员',
     status: true // 状态：true表示正常，false表示禁用
   },
@@ -18,7 +18,7 @@ export const users: User[] = [
     id: 2,
     name: 'Jerry',
     age: 22,
-    email: 'jerry@example.com',
+    email: 'jerry@qq.com',
     role: '普通用户',
     status: true 
   },
@@ -48,9 +48,9 @@ export const users: User[] = [
   },
   {
     id: 6,
-    name: 'Tom222',
+    name: 'Tom9',
     age: 25,
-    email: 'tom222@example.com',
+    email: 'tom9@qq.com',
     role: '普通用户',
     status: true
   }

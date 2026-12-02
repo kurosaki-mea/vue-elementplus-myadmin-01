@@ -12,7 +12,15 @@ import type { User } from '@/types/types-users'  // 导入用户类型定义
 type type_UserForm = Omit<User, 'id'>
 ////// type type_UserForm = User // 起一个别名，叫type_UserForm，表示用户表单数据的类型
 
-
+//----------
+// 正则表达式 校验用户名和邮箱是否符合要求
+// 用户名：只能包含字母、数字、下划线、中划线、中文字符，长度在3-12之间
+// 【中文字符】：\p{Script=Han}/u，表示中文字符，u表示开启unicode模式，p表示匹配unicode字符，Script=Han表示匹配中文字符集
+// 邮箱：符合邮箱格式，例如：[a-zA-Z0-9_.]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,6}$
+const userNameReg = /^[-_\.a-zA-Z0-9\p{Script=Han}]{3,12}$/u
+// const userEmailReg = /^[a-zA-Z0-9_.]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,6}$/
+// 末尾加一个 i（ignoreCase，忽略大小写）：表示忽略大小写，例如：QQ.com、QQ.COM等都表示qq.com
+const userEmailReg = /^[-_\.a-zA-Z0-9]+@(qq|email|outlook)\.(com|net)$/i
 //----------
 // 数据区  表格数据
 //----------
@@ -34,6 +42,18 @@ const selectedUsers = (val: User[]) => {
     idArr.push(item.id)  // 例如：[1,2,3]，push追加到idArr数组中
   })
   console.log("选中的行的id数组idArr:", idArr)
+}
+// 【正则表达式】校验用户名和邮箱是否符合要求
+const validateUserNameAndEmail = (userName: string, userEmail: string) => {
+  if (!userNameReg.test(userName)) {
+    ElMessage.warning('用户名只能包含字母、数字、下划线、中划线、中文字符，长度在3-12之间')
+    return false
+  }
+  if (!userEmailReg.test(userEmail)) {
+    ElMessage.warning('邮箱格式错误')
+    return false
+  }
+  return true
 }
 
 //----------
@@ -88,6 +108,42 @@ function handleAddUserSubmit() {
     ElMessage.warning('请输入用户名、年龄、邮箱')
     return
   }
+
+  /* // 集中到上面的validateUserNameAndEmail函数中，可以在其他地方调用===========
+  // 【正则表达式】校验用户名是否符合要求
+  // 正则规则Reg.test(要校验的字符串，返回值是boolean，符合要求返回true，不符合要求返回false)
+  if (!userNameReg.test(formUser.value.name)) {
+    ElMessage.warning('用户名只能包含字母、数字、下划线、中划线、中文字符，长度在3-12之间')
+    return
+  }
+  // 【正则表达式】校验邮箱是否符合要求
+  if (!userEmailReg.test(formUser.value.email)) {
+    ElMessage.warning('邮箱格式错误')
+    return
+  }
+  */
+  // 【正则表达式】校验用户名和邮箱是否符合要求
+  if (!validateUserNameAndEmail(formUser.value.name, formUser.value.email)) {
+    return
+  }
+
+  // 校验用户名是否重复
+  // 用some方法，遍历my_tableUsers.value数组，判断是否有用户名与formUser.value.name相同的用户
+  // 如果有，提示用户用户名已存在，重要的是不区分大小写，将用户名转换为小写后进行比较
+  const isDuplicate = my_tableUsers.value.some(
+    (item: User) => item.name.toLowerCase() === formUser.value.name.toLowerCase())
+  if (isDuplicate) {
+    ElMessage.warning('用户名已存在')
+    return
+  }
+  // 校验邮箱是否重复
+  const isDuplicateEmail = my_tableUsers.value.some(
+    (item:User) => item.email.toLowerCase() === formUser.value.email.toLowerCase())
+  if (isDuplicateEmail) {
+    ElMessage.warning('邮箱已存在')
+    return
+  }
+
   // 
   // 生成新的用户id，用当前最大id+1，比length+1不容易出错，因为length可能会有重复的id
   // 用reduce方法，遍历my_tableUsers.value数组，找到最大的id
@@ -223,6 +279,10 @@ function handleEditUserSubmit() {
     ElMessage.warning('请输入用户名、年龄、邮箱')
     return
   }
+  // 【正则表达式】校验用户名和邮箱是否符合要求
+  if (!validateUserNameAndEmail(edit_form.value.name, edit_form.value.email)) {
+    return
+  }
 
   // 1. 拿到编辑后的完整用户对象（确保 id 保持不变）
   const newUser = {
@@ -304,6 +364,11 @@ const filteredUsers = computed(() => {
 })
 
 function handleSearch() {
+  // 点击“搜索”后，先判断输入框是否为空
+  if (searchName.value === '') {
+    ElMessage.warning('请输入用户姓名')
+    return
+  }
   // 点击“搜索”后，把输入框中的值，赋值给activeSearchName.value，这样就会在表格中显示出来
   activeSearchName.value = searchName.value
   console.log('搜索用户关键字：', activeSearchName.value)
@@ -329,11 +394,12 @@ function handleResetSearch() {
         v-model="searchName" 
         clearable 
         @keyup.enter="handleSearch" 
-        @clear="handleSearch"
+        @clear222="handleSearch"
         style="width:200px"
       ></el-input>
+      <!-- 删除了@clear事件，因为清空后会自动搜索 -->
       <el-button type="primary" @click="handleSearch">搜索</el-button>
-      <el-button type="primary" @click="handleResetSearch">清空搜索</el-button>
+      <el-button type="primary" @click="handleResetSearch">清空搜索并显示所有用户</el-button>
     </div>
     <!-- 用户列表表格 -->
     <!-- 表格:data数据来源：user数组 
