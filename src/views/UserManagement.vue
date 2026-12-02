@@ -14,13 +14,13 @@ type type_UserForm = Omit<User, 'id'>
 
 //----------
 // 正则表达式 校验用户名和邮箱是否符合要求
-// 用户名：只能包含字母、数字、下划线、中划线、中文字符，长度在3-12之间
+// 用户名：只能包含字母、数字、下划线、中划线、中文字符和点.，长度在3-12之间
 // 【中文字符】：\p{Script=Han}/u，表示中文字符，u表示开启unicode模式，p表示匹配unicode字符，Script=Han表示匹配中文字符集
 // 邮箱：符合邮箱格式，例如：[a-zA-Z0-9_.]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,6}$
-const userNameReg = /^[-_\.a-zA-Z0-9\p{Script=Han}]{3,12}$/u
+const userNameReg = /^[-_.a-zA-Z0-9\p{Script=Han}]{3,12}$/u
 // const userEmailReg = /^[a-zA-Z0-9_.]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,6}$/
 // 末尾加一个 i（ignoreCase，忽略大小写）：表示忽略大小写，例如：QQ.com、QQ.COM等都表示qq.com
-const userEmailReg = /^[-_\.a-zA-Z0-9]+@(qq|email|outlook)\.(com|net)$/i
+const userEmailReg = /^[-_.a-zA-Z0-9]+@(qq|email|outlook)\.(com|net)$/i
 //----------
 // 数据区  表格数据
 //----------
@@ -45,6 +45,10 @@ const selectedUsers = (val: User[]) => {
 }
 // 【正则表达式】校验用户名和邮箱是否符合要求
 const validateUserNameAndEmail = (userName: string, userEmail: string) => {
+  // 先去掉用户名和邮箱的首尾空格，以防用户输入了空格导致校验失败
+  const cleanName = userName.trim()
+  const cleanEmail = userEmail.trim()
+
   if (!userNameReg.test(userName)) {
     ElMessage.warning('用户名只能包含字母、数字、下划线、中划线、中文字符，长度在3-12之间')
     return false
@@ -365,7 +369,7 @@ const filteredUsers = computed(() => {
 
 function handleSearch() {
   // 点击“搜索”后，先判断输入框是否为空
-  if (searchName.value === '') {
+  if (searchName.value.trim() === '') {
     ElMessage.warning('请输入用户姓名')
     return
   }
@@ -374,6 +378,13 @@ function handleSearch() {
   console.log('搜索用户关键字：', activeSearchName.value)
   ElMessage.success('搜索用户关键字：' + activeSearchName.value)
 }
+// 清空搜索框，不触发搜索
+function handleClearSearch() {
+  searchName.value = ''
+  // 仅仅清空搜索框，不清空activeSearchName.value，所以不会触发搜索
+  // 这块代码，是为了在点击“搜索”后，清空搜索框，但是不触发搜索，绑定到@clear事件上
+}
+
 // 清空搜索
 function handleResetSearch() {
   searchName.value = ''
@@ -394,7 +405,7 @@ function handleResetSearch() {
         v-model="searchName" 
         clearable 
         @keyup.enter="handleSearch" 
-        @clear222="handleSearch"
+        @clear="handleClearSearch"
         style="width:200px"
       ></el-input>
       <!-- 删除了@clear事件，因为清空后会自动搜索 -->
