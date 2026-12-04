@@ -49,11 +49,11 @@ const validateUserNameAndEmail = (userName: string, userEmail: string) => {
   const cleanName = userName.trim()
   const cleanEmail = userEmail.trim()
 
-  if (!userNameReg.test(userName)) {
+  if (!userNameReg.test(cleanName)) {
     ElMessage.warning('用户名只能包含字母、数字、下划线、中划线、中文字符，长度在3-12之间')
     return false
   }
-  if (!userEmailReg.test(userEmail)) {
+  if (!userEmailReg.test(cleanEmail)) {
     ElMessage.warning('邮箱格式错误')
     return false
   }
@@ -380,7 +380,7 @@ function handleSearch() {
 }
 // 清空搜索框，不触发搜索
 function handleClearSearch() {
-  searchName.value = ''
+  searchName.value = ''                 
   // 仅仅清空搜索框，不清空activeSearchName.value，所以不会触发搜索
   // 这块代码，是为了在点击“搜索”后，清空搜索框，但是不触发搜索，绑定到@clear事件上
 }
